@@ -1,0 +1,65 @@
+# Render Blueprint: backend (Python web service) + frontend (static site).
+# Database is Neon; paste its connection string when Render asks for DATABASE_URL.
+# If Render gives either service a different URL (name already taken), update the
+# /api/* destination below and CORS_ORIGINS to match.
+services:
+  # ---------- Backend ----------
+  - type: web
+    name: perlink-api
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.5
+      - key: ENVIRONMENT
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ENCRYPTION_KEY # base64 of 32 random bytes; keep a backup
+        sync: false
+      - key: CORS_ORIGINS # exact frontend URL, no trailing slash
+        value: https://perlink-web.onrender.com
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD # 10+ characters with a letter and a number
+        sync: false
+      - key: TRUSTED_PROXY_HOPS
+        value: "0"
+
+  # ---------- Frontend ----------
+  - type: web
+    name: perlink-web
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+    routes:
+      # Order matters: API first, then the single-page-app fallback.
+      - type: rewrite
+        source: /api/*
+        destination: https://perlink-api.onrender.com/api/*
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    headers:
+      - path: /*
+        name: Content-Security-Policy
+        value: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: no-referrer
