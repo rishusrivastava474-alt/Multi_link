@@ -24,7 +24,9 @@ def ensure_admin() -> None:
         try:
             TypeAdapter(Password).validate_python(s.admin_password)
         except ValueError:
-            raise RuntimeError("ADMIN_PASSWORD needs 10+ characters with a letter and a number") from None
+            log.error("Admin NOT created: ADMIN_PASSWORD needs 9 to 128 characters with at "
+                      "least one letter and one number. Change it and redeploy.")
+            return
         db.add(User(full_name="Super Admin", username=s.admin_username.lower(),
                     email=s.admin_email.lower(), role="admin",
                     password_hash=hash_password(s.admin_password)))
