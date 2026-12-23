@@ -7,8 +7,8 @@ from pydantic import (AfterValidator, BaseModel, ConfigDict, EmailStr, Field, St
 
 
 def _strong_password(v: str) -> str:
-    if len(v) < 10 or len(v) > 128:
-        raise ValueError("Password must be 10 to 128 characters")
+    if len(v) < 9 or len(v) > 128:
+        raise ValueError("Password must be 9 to 128 characters")
     if not (re.search(r"[A-Za-z]", v) and re.search(r"\d", v)):
         raise ValueError("Password must contain a letter and a number")
     return v
